@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Shape Memory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07080a;--surface:#101318;--surface-2:#181c22;
+  --border:rgba(255,255,255,0.07);
+  --accent:#b8ff3e;--accent-glow:rgba(184,255,62,0.18);
+  --text:#e8eaed;--muted:#5a6070;--faint:#22262e;
+  --success:#4ade80;--error:#ff5a5a;
+  --font:'DM Sans',-apple-system,sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+}
+html,body{height:100%}
+body{
+  background:#7e838c;color:var(--text);font-family:var(--font);
+  font-size:16px;line-height:1.5;
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.screen{
+  position:fixed;
+  left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(94vw,1100px);height:min(92vh,860px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 24px;opacity:0;pointer-events:none;
+  transition:opacity 0.22s ease;text-align:center;overflow:hidden;
+  background:var(--bg);border-radius:30px;
+  border:1px solid rgba(255,255,255,0.08);
+  box-shadow:0 24px 80px rgba(0,0,0,0.36);
+}
+.screen.active{opacity:1;pointer-events:all}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.title{font-size:clamp(3rem,10vw,5.5rem);font-weight:700;letter-spacing:-0.04em;line-height:0.95;margin-bottom:14px}
+.subtitle{font-size:15px;color:var(--muted);max-width:330px;margin-bottom:32px;line-height:1.65}
+.instr{font-size:14px;color:var(--muted);margin-bottom:5px}
+.instr-big{font-size:17px;color:var(--text);font-weight:500;margin-bottom:4px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:13px 30px;border-radius:10px;font-size:14px;font-weight:600;
+  font-family:var(--font);cursor:pointer;border:none;
+  transition:all 0.15s ease;letter-spacing:0.01em;
+}
+
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{color:var(--text);border-color:rgba(255,255,255,0.2);background:var(--surface)}
+.btn-primary{background:var(--accent);color:#0a0a0a}
+.btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 6px 20px rgba(184,255,62,0.22)}
+.btn-primary:active{transform:translateY(0);filter:brightness(0.95)}
+
+/* mute toggle */
+.mute-btn{
+  position:fixed;top:max(18px,calc(50vh - min(92vh,860px)/2 + 18px));right:max(18px,calc(50vw - min(94vw,1100px)/2 + 18px));
+  width:36px;height:36px;border-radius:9px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all 0.15s ease;z-index:999;
+}
+.mute-btn:hover{color:var(--text);border-color:rgba(255,255,255,0.2)}
+.mute-btn.muted{color:var(--faint)}
+
+/* pitch indicator — shown during memorize & resize */
+.pitch-vis{
+  display:flex;align-items:flex-end;gap:3px;height:28px;
+  margin-top:14px;opacity:0;transition:opacity 0.3s ease;
+}
+.pitch-vis.active{opacity:1}
+.pitch-bar{
+  width:3px;border-radius:2px;background:var(--accent);
+  transform-origin:bottom;
+  transition:height 0.05s ease;
+  animation:bar-pulse 0.6s ease-in-out infinite alternate;
+}
+.pitch-bar:nth-child(2){animation-delay:0.1s}
+.pitch-bar:nth-child(3){animation-delay:0.2s}
+.pitch-bar:nth-child(4){animation-delay:0.3s}
+.pitch-bar:nth-child(5){animation-delay:0.15s}
+@keyframes bar-pulse{0%{opacity:0.4}100%{opacity:1}}
+
+/* freq label on resize screen */
+.freq-label{
+  font-family:var(--mono);font-size:13px;color:var(--muted);
+  letter-spacing:0.08em;min-height:18px;
+  transition:color 0.2s ease;
+}
+.freq-label.active{color:var(--accent)}
+.steps{display:flex;gap:12px;margin:22px 0 34px;flex-wrap:wrap;justify-content:center}
+.step{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:16px 14px 14px;width:108px;
+  display:flex;flex-direction:column;align-items:center;gap:9px;
+}
+.step-icon{width:36px;height:36px;display:flex;align-items:center;justify-content:center}
+.step-text{font-size:11px;color:var(--muted);line-height:1.45;text-align:center}
+
+.dots{display:flex;gap:7px;margin-bottom:30px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--faint);transition:background 0.3s,box-shadow 0.3s}
+.dot.done{background:var(--accent)}
+.dot.current{background:var(--accent);box-shadow:0 0 10px rgba(184,255,62,0.5)}
+
+.timer-track{width:260px;height:3px;background:var(--faint);border-radius:2px;margin-top:28px;overflow:hidden}
+.timer-fill{height:100%;background:var(--accent);border-radius:2px;width:100%}
+
+.stage{width:300px;height:300px;display:flex;align-items:center;justify-content:center}
+
+.shape-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:16px 0}
+.shape-choice{
+  width:126px;height:126px;
+  background:var(--surface);border:2px solid var(--border);border-radius:18px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all 0.14s ease;padding:0;
+}
+.shape-choice:hover{border-color:rgba(255,255,255,0.22);background:var(--surface-2);transform:scale(1.04)}
+.shape-choice.correct{border-color:var(--success);background:rgba(74,222,128,0.09)}
+.shape-choice.wrong{border-color:var(--error);background:rgba(255,90,90,0.09)}
+
+.resize-stage{width:320px;height:300px;position:relative;display:flex;align-items:center;justify-content:center;margin:8px 0}
+.resize-container{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.resize-container.extreme-mode{touch-action:none}
+#resize-shape{display:flex;align-items:center;justify-content:center}
+#resize-shape.rotatable{cursor:grab;touch-action:none}
+#resize-shape.rotatable.rotating{cursor:grabbing}
+.mode-badge{
+  display:none;font-family:var(--mono);font-size:10px;font-weight:700;
+  letter-spacing:0.14em;text-transform:uppercase;
+  color:var(--error);border:1px solid rgba(255,90,90,0.3);
+  padding:2px 8px;border-radius:4px;margin-bottom:8px;
+}
+.mode-badge.extreme{
+  color:#ffb84d;border-color:rgba(255,184,77,0.35);
+}
+body.hard-mode .mode-badge.hard{display:inline-block}
+body.extreme-mode .mode-badge.extreme{display:inline-block}
+.rotate-meta{
+  display:none;gap:10px;align-items:center;justify-content:center;
+  margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--muted)
+}
+body.extreme-mode .rotate-meta{display:flex}
+.angle-chip{
+  min-width:92px;padding:6px 10px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--border)
+}
+.rotate-hint{
+  min-height:15px;margin-top:6px;font-family:var(--mono);
+  font-size:11px;color:var(--muted);letter-spacing:0.05em
+}
+@media (max-width:700px){
+  .screen{width:100vw;height:100vh;border-radius:0;padding:22px 16px}
+  .title{font-size:clamp(2.5rem,14vw,4.2rem)}
+  .shape-choice{width:min(40vw,126px);height:min(40vw,126px)}
+  .resize-stage{width:min(92vw,400px);height:46vh}
+  .stage{width:min(80vw,340px);height:min(80vw,340px)}
+}
+.resize-handle{
+  position:absolute;bottom:-11px;right:-11px;
+  width:22px;height:22px;border-radius:50%;
+  background:var(--accent);border:2px solid var(--bg);
+  cursor:se-resize;z-index:10;
+  transition:transform 0.1s ease,box-shadow 0.1s ease;
+  touch-action:none;
+}
+.resize-handle:hover{transform:scale(1.3);box-shadow:0 0 12px rgba(184,255,62,0.4)}
+.resize-handle.dragging{transform:scale(1.15);box-shadow:0 0 18px rgba(184,255,62,0.5)}
+.drag-hint{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:0.05em;min-height:16px}
+
+
+.cmp{width:220px;height:220px;position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:5px}
+.cmp-t{position:absolute;opacity:0.4}
+.cmp-p{position:absolute;opacity:0.9}
+.cmp-legend{display:flex;gap:16px;font-size:11px;color:var(--muted);margin-bottom:16px;font-family:var(--mono)}
+.cmp-legend span{display:flex;align-items:center;gap:5px}
+.lg-dot{width:10px;height:10px;border-radius:2px;display:inline-block;flex-shrink:0}
+
+.score-rows{display:flex;flex-direction:column;gap:8px;width:286px;margin-bottom:18px}
+.score-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:11px 15px;background:var(--surface);border-radius:10px;border:1px solid var(--border);font-size:13px;
+}
+.sr-label{color:var(--muted)}
+.sr-val{font-family:var(--mono);font-weight:700}
+.sr-val.good{color:var(--success)}
+.sr-val.bad{color:var(--error)}
+.score-row.total{border-color:rgba(255,255,255,0.12)}
+.score-row.total .sr-label{color:var(--text);font-weight:600;font-size:14px}
+.score-row.total .sr-val{font-size:20px}
+
+.grade-badge{
+  display:inline-block;padding:4px 14px;border-radius:20px;
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:0.12em;
+  text-transform:uppercase;margin-bottom:10px;
+}
+.gs{background:rgba(184,255,62,0.15);color:var(--accent)}
+.ga{background:rgba(74,222,128,0.15);color:var(--success)}
+.gb{background:rgba(250,204,21,0.15);color:#facc15}
+.gc{background:rgba(251,146,60,0.15);color:#fb923c}
+.gd{background:rgba(255,90,90,0.15);color:var(--error)}
+
+.big-score{font-family:var(--mono);font-size:clamp(3.5rem,14vw,6.5rem);font-weight:700;letter-spacing:-0.03em;line-height:1;margin:8px 0 4px}
+.out-of{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:0.1em;margin-bottom:18px}
+
+.round-list{display:flex;flex-direction:column;gap:6px;width:286px;margin-bottom:20px;max-height:190px;overflow-y:auto}
+.round-row{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;background:var(--surface);border-radius:9px;font-size:12px}
+.rr-left{display:flex;align-items:center;gap:9px;color:var(--muted)}
+.rr-pts{font-family:var(--mono);font-weight:700;font-size:13px}
+
+
+/* fine-tune mode (shift held) */
+.resize-handle.fine-tune{background:var(--text);box-shadow:0 0 16px rgba(255,255,255,0.35)}
+.fine-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-family:var(--mono);font-size:10px;letter-spacing:0.1em;
+  color:#0a0a0a;background:var(--text);
+  padding:2px 8px;border-radius:4px;
+  opacity:0;transition:opacity 0.15s ease;pointer-events:none;
+  margin-bottom:4px;
+}
+.fine-badge.visible{opacity:1}
+
+/* ── MODE TOGGLE ── */
+.mode-toggle{
+  display:flex;background:var(--surface);border:1px solid var(--border);
+  border-radius:13px;padding:4px;gap:4px;margin-bottom:28px;
+}
+.mode-opt{
+  flex:1;padding:11px 22px;border-radius:10px;border:none;
+  background:transparent;color:var(--muted);cursor:pointer;
+  font-family:var(--font);font-size:14px;font-weight:600;
+  transition:all 0.15s ease;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+}
+.mode-opt:hover{color:var(--text)}
+.mode-opt.active{background:var(--surface-2);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,0.4)}
+.mode-opt.hard.active{color:var(--error)}
+.mode-opt.extreme.active{color:#ffb84d}
+.mode-tag{font-family:var(--mono);font-size:10px;letter-spacing:0.08em;opacity:0.55;font-weight:400}
+body.hard-mode .pitch-vis, body.extreme-mode .pitch-vis{display:none}
+body.hard-mode #rs-freq-label, body.extreme-mode #rs-freq-label{display:none}
+
+
+/* hard mode bar pulse on each countdown beat */
+@keyframes bar-flash{0%{opacity:1}40%{opacity:0.4}100%{opacity:1}}
+.bar-pulse{animation:bar-flash 0.18s ease-out}
+@keyframes pop-in{0%{transform:scale(0.82);opacity:0}100%{transform:scale(1);opacity:1}}
+.pop-in{animation:pop-in 0.28s var(--ease) both}
+</style>
+</head>
+<body>
+
+<!-- mute button (always visible) -->
+<button class="mute-btn" id="mute-btn" onclick="SFX.toggleMute()" title="Toggle sound" aria-label="Toggle sound">
+  <svg id="mute-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 7.5h2.5L10 4v12l-4.5-3.5H3V7.5z"/>
+    <path id="wave1" d="M12.5 7.5a3 3 0 0 1 0 5"/>
+    <path id="wave2" d="M14.5 5.5a5.5 5.5 0 0 1 0 9"/>
+  </svg>
+</button>
+
+<!-- INTRO -->
+<div id="s-intro" class="screen active">
+  <div class="eyebrow">shape memory</div>
+  <div class="title">SHAPE</div>
+  <div class="subtitle">Most people think they have a good eye.<br>Some people are wrong.</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-icon">
+        <svg viewBox="0 0 36 36" width="36" height="36" fill="none">
+          <rect x="5" y="5" width="26" height="26" rx="3" stroke="#5a6070" stroke-width="1.4"/>
+          <ellipse cx="18" cy="18" rx="8" ry="5.5" stroke="#b8ff3e" stroke-width="1.4"/>
+          <circle cx="18" cy="18" r="2.5" fill="#b8ff3e"/>
+        </svg>
+      </div>
+      <div class="step-text">See &amp; hear the shape</div>
+    </div>
+    <div class="step">
+      <div class="step-icon">
+        <svg viewBox="0 0 36 36" width="36" height="36" fill="none">
+          <rect x="3" y="3" width="13" height="13" rx="2" stroke="#5a6070" stroke-width="1.4"/>
+          <rect x="20" y="3" width="13" height="13" rx="2" stroke="#5a6070" stroke-width="1.4"/>
+          <rect x="3" y="20" width="13" height="13" rx="2" stroke="#5a6070" stroke-width="1.4"/>
+          <rect x="20" y="20" width="13" height="13" rx="2" fill="rgba(184,255,62,0.15)" stroke="#b8ff3e" stroke-width="1.4"/>
+        </svg>
+      </div>
+      <div class="step-text">Identify the shape</div>
+    </div>
+    <div class="step">
+      <div class="step-icon">
+        <svg viewBox="0 0 36 36" width="36" height="36" fill="none">
+          <rect x="6" y="6" width="18" height="18" rx="2" stroke="#5a6070" stroke-width="1.4" stroke-dasharray="3 2"/>
+          <rect x="6" y="6" width="12" height="12" rx="2" fill="rgba(184,255,62,0.15)" stroke="#b8ff3e" stroke-width="1.4"/>
+          <circle cx="28" cy="28" r="4" fill="#b8ff3e"/>
+          <line x1="25.5" y1="28" x2="30.5" y2="28" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="28" y1="25.5" x2="28" y2="30.5" stroke="#0a0a0a" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="step-text">Match the pitch &amp; size</div>
+    </div>
+  </div>
+  <div class="mode-toggle">
+    <button class="mode-opt active" id="opt-normal" onclick="G.selectMode('normal')">
+      Normal
+      <span class="mode-tag">pitch cue</span>
+    </button>
+    <button class="mode-opt hard" id="opt-hard" onclick="G.selectMode('hard')">
+      Hard
+      <span class="mode-tag">visual only</span>
+    </button>
+    <button class="mode-opt extreme" id="opt-extreme" onclick="G.selectMode('extreme')">
+      Extreme
+      <span class="mode-tag">size + rotation</span>
+    </button>
+  </div>
+  <button class="btn btn-primary" id="start-btn" onclick="G.start()">Start — 5 rounds</button>
+</div>
+
+<!-- MEMORIZE -->
+<div id="s-memorize" class="screen">
+  <div class="dots" id="mem-dots"></div>
+  <div class="mode-badge hard">hard mode — visual only</div>
+  <div class="mode-badge extreme">extreme mode — visual only + rotation</div>
+  <div class="instr" id="mem-instr">Memorize the shape — listen to the pitch</div>
+  <div class="stage"><div id="mem-shape"></div></div>
+  <div class="pitch-vis active" id="mem-pitch-vis">
+    <div class="pitch-bar" style="height:60%"></div>
+    <div class="pitch-bar" style="height:90%"></div>
+    <div class="pitch-bar" style="height:75%"></div>
+    <div class="pitch-bar" style="height:100%"></div>
+    <div class="pitch-bar" style="height:80%"></div>
+  </div>
+  <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+</div>
+
+<!-- IDENTIFY -->
+<div id="s-identify" class="screen">
+  <div class="dots" id="id-dots"></div>
+  <div class="instr-big">Which shape was it?</div>
+  <div class="instr">Pick from the four below</div>
+  <div class="shape-grid" id="shape-grid"></div>
+</div>
+
+<!-- RESIZE -->
+<div id="s-resize" class="screen">
+  <div class="dots" id="rs-dots"></div>
+  <div class="mode-badge hard">hard mode — visual only</div>
+  <div class="mode-badge extreme">extreme mode — visual only + rotation</div>
+  <div class="instr-big">Match the target</div>
+  <div class="instr" id="rs-instr">Drag ↘ — listen for the pitch you heard</div>
+  <div class="resize-stage">
+    <div class="resize-container" id="resize-container">
+      <div id="resize-shape"></div>
+      <div class="resize-handle" id="resize-handle"></div>
+    </div>
+  </div>
+  <div class="rotate-meta" id="rotate-meta">
+    <div class="angle-chip">ANGLE <span id="rs-angle-value">0°</span></div>
+  </div>
+  <div class="freq-label" id="rs-freq-label" style="margin-bottom:2px"></div>
+  <div class="fine-badge" id="fine-badge">⇧ FINE TUNE</div>
+  <div class="pitch-vis" id="rs-pitch-vis">
+    <div class="pitch-bar" style="height:60%"></div>
+    <div class="pitch-bar" style="height:90%"></div>
+    <div class="pitch-bar" style="height:75%"></div>
+    <div class="pitch-bar" style="height:100%"></div>
+    <div class="pitch-bar" style="height:80%"></div>
+  </div>
+  <div class="rotate-hint" id="rotate-hint"></div>
+  <button class="btn btn-primary" onclick="G.lockIn()" style="margin-top:12px">Lock it in ✓</button>
+</div>
+
+<!-- RESULT -->
+<div id="s-result" class="screen">
+  <div class="eyebrow" id="res-label">Round 1 / 5</div>
+  <div class="cmp">
+    <div class="cmp-t" id="res-target"></div>
+    <div class="cmp-p" id="res-player"></div>
+  </div>
+  <div class="cmp-legend">
+    <span><span class="lg-dot" style="background:#b8ff3e;opacity:0.7"></span>target</span>
+    <span><span class="lg-dot" style="background:#fff;opacity:0.9"></span>yours</span>
+  </div>
+  <div class="score-rows" id="res-rows"></div>
+  <button class="btn btn-primary" id="next-btn" onclick="G.next()">Next Round →</button>
+</div>
+
+<!-- FINAL -->
+<div id="s-final" class="screen">
+  <div class="eyebrow">final score</div>
+  <div class="grade-badge gs" id="fin-grade">S RANK</div>
+  <div class="big-score" id="fin-score">0</div>
+  <div class="out-of">OUT OF 500.00</div>
+  <div class="round-list" id="fin-list"></div>
+  <div style="display:flex;gap:10px;justify-content:center">
+    <button class="btn btn-ghost" onclick="show('intro')">← Home</button>
+    <button class="btn btn-primary" onclick="G.start()">Play Again</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+// SOUND ENGINE
+// ═══════════════════════════════════════════════════════════════════════════════
+const SFX = (() => {
+  let ctx = null;
+  let muted = false;
+  let memNodes = null;
+  let rsNodes  = null;
+
+  const RSMIN = 48, RSMAX = 268;
+
+  // Exponential size→frequency: small=high (5000 Hz), large=low (50 Hz)
+  const FMIN = 50, FMAX = 5000;
+  const s2f = s => {
+    const t = Math.max(0, Math.min(1, (s - RSMIN) / (RSMAX - RSMIN)));
+    return Math.round(FMAX * Math.pow(FMIN / FMAX, t) * 100) / 100;
+  };
+
+  function ac() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  // Build oscillator + vibrato LFO → gain chain
+  function makeOscChain(c, freq, vol, lfoRate=5, lfoDepth=5) {
+    const osc  = c.createOscillator();
+    const lfo  = c.createOscillator();
+    const lg   = c.createGain();
+    const gain = c.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    lfo.frequency.value = lfoRate;
+    lg.gain.value = lfoDepth;
+    lfo.connect(lg); lg.connect(osc.frequency);
+    osc.connect(gain); gain.connect(c.destination);
+    gain.gain.setValueAtTime(0, c.currentTime);
+    lfo.start(); osc.start();
+    return {osc, lfo, gain};
+  }
+
+  function killNodes(nodes) {
+    if (!nodes) return;
+    const {osc, lfo, gain, c} = nodes;
+    const now = c.currentTime;
+    gain.gain.setTargetAtTime(0, now, 0.07);
+    setTimeout(() => { try{osc.stop();lfo.stop();}catch(e){} }, 350);
+  }
+
+  // One-shot tone with ADSR
+  function tone(freq, dur, type='sine', vol=0.14, delay=0) {
+    if (muted) return;
+    const c = ac();
+    const now = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    osc.connect(gain); gain.connect(c.destination);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.start(now); osc.stop(now + dur + 0.05);
+  }
+
+  // Crisp noise burst (for clicks, locks)
+  function crack(dur=0.04, vol=0.18, hpFreq=2800, delay=0) {
+    if (muted) return;
+    const c = ac();
+    const now = c.currentTime + delay;
+    const n = Math.ceil(c.sampleRate * (dur + 0.05));
+    const buf = c.createBuffer(1, n, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const hp = c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value = hpFreq;
+    const gain = c.createGain();
+    src.connect(hp); hp.connect(gain); gain.connect(c.destination);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.start(now); src.stop(now + dur + 0.05);
+  }
+
+  // Update the pitch visualiser bars to animate around a target frequency
+  function updateVis(visId, freq) {
+    const vis = document.getElementById(visId);
+    if (!vis) return;
+    const bars = vis.querySelectorAll('.pitch-bar');
+    // Log scale: 50 Hz = tall bars, 5000 Hz = short bars
+    const logT = (Math.log(freq) - Math.log(50)) / (Math.log(5000) - Math.log(50));
+    const base = 20 + (1 - logT) * 80;
+    bars.forEach((b, i) => {
+      const variation = [0.7, 1.0, 0.85, 1.0, 0.9][i];
+      b.style.height = Math.round(base * variation) + '%';
+    });
+  }
+
+  return {
+    s2f, // exposed for game logic
+
+    toggleMute() {
+      muted = !muted;
+      if (muted) {
+        killNodes(memNodes); memNodes = null;
+        killNodes(rsNodes);  rsNodes  = null;
+      }
+      // Update icon
+      const w1 = document.getElementById('wave1');
+      const w2 = document.getElementById('wave2');
+      const btn = document.getElementById('mute-btn');
+      if (muted) {
+        if (w1) w1.setAttribute('d', 'M12 8 L16 12 M16 8 L12 12');
+        if (w2) w2.setAttribute('d', '');
+        btn.classList.add('muted');
+      } else {
+        if (w1) w1.setAttribute('d', 'M12.5 7.5a3 3 0 0 1 0 5');
+        if (w2) w2.setAttribute('d', 'M14.5 5.5a5.5 5.5 0 0 1 0 9');
+        btn.classList.remove('muted');
+      }
+      return muted;
+    },
+
+    // ── MEMORIZE TONE ─────────────────────────────────────────────────────────
+    // Plays a continuous pitch tied to the target size while shape is shown
+    startMem(targetSize) {
+      if (muted) return;
+      const c = ac();
+      const freq = s2f(targetSize);
+      const nodes = makeOscChain(c, freq, 0, 5.5, 6);
+      nodes.c = c;
+      nodes.gain.gain.linearRampToValueAtTime(0.09, c.currentTime + 0.18);
+      memNodes = nodes;
+      updateVis('mem-pitch-vis', freq);
+    },
+
+    stopMem() {
+      killNodes(memNodes); memNodes = null;
+      const vis = document.getElementById('mem-pitch-vis');
+      if (vis) vis.classList.remove('active');
+    },
+
+    // ── RESIZE TONE ───────────────────────────────────────────────────────────
+    // Continuous tone on resize screen, pitch updates with drag
+    startResize(startSize) {
+      if (muted) return;
+      const c = ac();
+      const freq = s2f(startSize);
+      const nodes = makeOscChain(c, freq, 0, 5, 4);
+      nodes.c = c;
+      nodes.gain.gain.linearRampToValueAtTime(0.045, c.currentTime + 0.15);
+      rsNodes = nodes;
+    },
+
+    updateResize(size, dragging) {
+      if (!rsNodes) return;
+      const {osc, gain, c} = rsNodes;
+      const freq = s2f(size);
+      osc.frequency.setTargetAtTime(freq, c.currentTime, 0.035);
+      gain.gain.setTargetAtTime(dragging ? 0.14 : 0.045, c.currentTime, 0.04);
+      updateVis('rs-pitch-vis', freq);
+      const label = document.getElementById('rs-freq-label');
+      if (label) { label.textContent = (typeof freq === 'number' ? freq.toFixed(2) : freq) + ' Hz'; label.classList.toggle('active', dragging); }
+    },
+
+    stopResize() {
+      killNodes(rsNodes); rsNodes = null;
+    },
+
+
+    // ── HARD MODE: mechanical click on resize ─────────────────────────────────
+    mechanicalClick(expanding=true) {
+      if (muted) return;
+      const c = ac();
+      const now = c.currentTime;
+      // Two-layer click: high tick + low body
+      const n = Math.ceil(c.sampleRate * 0.022);
+      const buf = c.createBuffer(1, n, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i=0;i<n;i++) d[i]=Math.random()*2-1;
+      const src = c.createBufferSource(); src.buffer = buf;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = expanding ? 1800 : 1200;
+      bp.Q.value = 6;
+      const hp = c.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 600;
+      const gain = c.createGain();
+      src.connect(bp); bp.connect(hp); hp.connect(gain); gain.connect(c.destination);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+      src.start(now); src.stop(now + 0.025);
+    },
+    // ── ONE-SHOT EVENTS ───────────────────────────────────────────────────────
+    // Shape appears
+    reveal() {
+      tone(1200, 0.07, 'sine', 0.08);
+      tone(2400, 0.05, 'sine', 0.04, 0.04);
+    },
+
+    // Normal mode end-warning ticks
+    tick() { crack(0.025, 0.07, 6000); },
+
+    // Hard mode: full countdown tick (step 0-5, pitch + vol rises with step)
+    countdownTick(step=0) {
+      if (muted) return;
+      const freqs  = [480, 520, 580, 660, 880, 1100];
+      const vols   = [0.07, 0.08, 0.09, 0.11, 0.14, 0.18];
+      const durs   = [0.055, 0.055, 0.055, 0.055, 0.045, 0.045];
+      const s = Math.min(step, 5);
+      tone(freqs[s], durs[s], 'sine', vols[s]);
+      // Add a subtle click body under each beep for crispness
+      crack(0.012, 0.06 + s*0.01, 3000 + s*200);
+      // Flash the timer bar
+      const bar = document.getElementById('timer-fill');
+      if(bar){ bar.classList.remove('bar-pulse'); void bar.offsetWidth; bar.classList.add('bar-pulse'); }
+    },
+
+    // Shape ID: correct
+    correct() {
+      tone(523.25, 0.10, 'sine', 0.14);
+      tone(659.25, 0.12, 'sine', 0.11, 0.08);
+      tone(783.99, 0.20, 'sine', 0.09, 0.16);
+    },
+
+    // Shape ID: wrong
+    wrong() {
+      tone(220, 0.06, 'sawtooth', 0.07);
+      tone(174.6, 0.22, 'sine',    0.09, 0.06);
+    },
+
+    // Lock in button
+    lockIn() {
+      crack(0.03, 0.2, 3200);
+      tone(880, 0.12, 'sine', 0.11, 0.025);
+    },
+
+    // Result revealed (pct = 0-100 size accuracy)
+    result(pct) {
+      if (pct >= 82) {
+        tone(523, 0.09, 'sine', 0.12);
+        tone(659, 0.12, 'sine', 0.10, 0.09);
+        tone(784, 0.18, 'sine', 0.08, 0.18);
+      } else if (pct >= 55) {
+        tone(440, 0.12, 'sine', 0.12);
+        tone(523, 0.18, 'sine', 0.09, 0.12);
+      } else {
+        tone(330, 0.14, 'sine', 0.10);
+        tone(277.2, 0.26, 'sine', 0.08, 0.12);
+      }
+    },
+
+    // Final fanfare
+    fanfare(grade) {
+      if (grade === 'S') {
+        [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,0.22,'sine',0.13,i*0.1));
+        setTimeout(()=>crack(0.06,0.12,1800), 500);
+      } else if (grade === 'A') {
+        [523.25,659.25,783.99].forEach((f,i)=>tone(f,0.2,'sine',0.12,i*0.11));
+      } else if (grade === 'B') {
+        [440,523.25,659.25].forEach((f,i)=>tone(f,0.18,'sine',0.11,i*0.12));
+      } else {
+        tone(349.2, 0.18, 'sine', 0.10);
+        tone(293.7, 0.30, 'sine', 0.08, 0.16);
+      }
+    },
+  };
+})();
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SHAPES
+// ═══════════════════════════════════════════════════════════════════════════════
+function polyPts(n,cx,cy,r,a0){
+  return Array.from({length:n},(_,i)=>{
+    const a=(a0+360/n*i)*Math.PI/180;
+    return `${(cx+r*Math.cos(a)).toFixed(2)},${(cy+r*Math.sin(a)).toFixed(2)}`;
+  }).join(' ');
+}
+const SHAPES={
+  circle:  {name:'Circle',  d:`<circle cx="50" cy="50" r="46"/>`},
+  square:  {name:'Square',  d:`<rect x="4" y="4" width="92" height="92" rx="3"/>`},
+  triangle:{name:'Triangle',d:`<polygon points="50,5 95,92 5,92"/>`},
+  diamond: {name:'Diamond', d:`<polygon points="50,4 96,50 50,96 4,50"/>`},
+  pentagon:{name:'Pentagon',d:`<polygon points="${polyPts(5,50,50,46,-90)}"/>`},
+  hexagon: {name:'Hexagon', d:`<polygon points="${polyPts(6,50,50,46,-30)}"/>`},
+};
+const SKEYS=Object.keys(SHAPES);
+function mkSVG(shape,size,fill='#fff',rotation=0){
+  const inner=SHAPES[shape].d.replace(/\/>/g,` fill="${fill}"/>`);
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" style="display:block;transform:rotate(${rotation}deg);transform-origin:50% 50%">${inner}</svg>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UTILS & SCREEN MANAGER
+// ═══════════════════════════════════════════════════════════════════════════════
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const rand=(lo,hi)=>Math.floor(lo+Math.random()*(hi-lo+1));
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s-'+id).classList.add('active');
+}
+function mkDots(id,round){
+  const el=document.getElementById(id);el.innerHTML='';
+  for(let i=0;i<5;i++){const d=document.createElement('div');d.className='dot'+(i<round?' done':i===round?' current':'');el.appendChild(d);}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GAME CORE
+// ═══════════════════════════════════════════════════════════════════════════════
+const G=(()=>{
+  const MEM_MS=2600, BLANK_MS=380;
+  const RSMIN=48, RSMAX=268;
+  const NORMAL_TMIN=80, NORMAL_TMAX=210, RS0=128;
+  const HARD_TIERS=[55,95,140,195,250];
+  let _hardTierPool=[];
+  let gameMode='normal';
+  let round=0, results=[];
+  let curShape='', curTarget=0, curRotation=0;
+  let shapeOK=false, pSize=RS0, playerRotation=0, _t=null;
+  let shiftHeld=false;
+  let lastClickSize=RS0, lastClickTime=0;
+
+  const drag={active:false,lastX:0,lastY:0};
+  const rotate={active:false,lastAngle:0};
+
+  const handle=document.getElementById('resize-handle');
+  const resizeContainer=document.getElementById('resize-container');
+  const resizeShape=document.getElementById('resize-shape');
+
+  function angleWrap(deg){ return ((deg%360)+360)%360; }
+  function angleDiff(a,b){
+    const diff=Math.abs(angleWrap(a)-angleWrap(b));
+    return Math.min(diff,360-diff);
+  }
+  function pointerAngle(clientX,clientY){
+    const r=resizeContainer.getBoundingClientRect();
+    const cx=r.left+r.width/2, cy=r.top+r.height/2;
+    return Math.atan2(clientY-cy, clientX-cx) * 180 / Math.PI;
+  }
+
+  function selectMode(m){
+    gameMode=m;
+    document.getElementById('opt-normal').classList.toggle('active', m==='normal');
+    document.getElementById('opt-hard').classList.toggle('active', m==='hard');
+    document.getElementById('opt-extreme').classList.toggle('active', m==='extreme');
+    document.body.classList.toggle('hard-mode', m==='hard');
+    document.body.classList.toggle('extreme-mode', m==='extreme');
+    const btn=document.getElementById('start-btn');
+    if(btn){
+      btn.textContent =
+        m==='hard' ? 'Start Hard Mode — 5 rounds' :
+        m==='extreme' ? 'Start Extreme Mode — 5 rounds' :
+        'Start — 5 rounds';
+    }
+  }
+
+  function start(){
+    round=0; results=[]; _hardTierPool=shuffle([...HARD_TIERS]);
+    doRound();
+  }
+
+  function makeHardLikeTarget(){
+    if(!_hardTierPool.length) _hardTierPool=shuffle([...HARD_TIERS]);
+    const base=_hardTierPool.pop();
+    curTarget=clamp(base+rand(-12,12), RSMIN+10, RSMAX-10);
+    let sp;
+    do{ sp=rand(RSMIN+10,RSMAX-10); }while(Math.abs(sp-curTarget)<60);
+    pSize=sp;
+  }
+
+  function makeExtremeRotation(){
+    curRotation = Math.round(Math.random()*359.9);
+    do{
+      playerRotation = Math.round(Math.random()*359.9);
+    } while(angleDiff(curRotation, playerRotation) < 45);
+  }
+
+  function doRound(){
+    curShape=SKEYS[Math.floor(Math.random()*SKEYS.length)];
+    if(gameMode==='hard' || gameMode==='extreme'){
+      makeHardLikeTarget();
+    } else {
+      curTarget=rand(NORMAL_TMIN,NORMAL_TMAX);
+      pSize=RS0;
+    }
+    if(gameMode==='extreme') makeExtremeRotation();
+    else playerRotation=0;
+
+    mkDots('mem-dots',round);
+    const ms=document.getElementById('mem-shape');
+    ms.innerHTML=mkSVG(curShape,curTarget,'#fff', gameMode==='extreme' ? curRotation : 0);
+    ms.classList.remove('pop-in'); void ms.offsetWidth; ms.classList.add('pop-in');
+
+    const fill=document.getElementById('timer-fill');
+    fill.style.transition='none'; fill.style.width='100%';
+    fill.offsetWidth;
+    fill.style.transition=`width ${MEM_MS}ms linear`; fill.style.width='0%';
+
+    show('memorize');
+
+    const mi=document.getElementById('mem-instr');
+    if(mi){
+      mi.textContent = gameMode==='hard'
+        ? 'Memorize the shape & size'
+        : gameMode==='extreme'
+        ? 'Memorize the shape, size & rotation'
+        : 'Memorize the shape — listen to the pitch';
+    }
+
+    SFX.reveal();
+
+    if(gameMode==='normal'){
+      setTimeout(()=>SFX.startMem(curTarget), 120);
+      setTimeout(()=>SFX.tick(), MEM_MS - 600);
+      setTimeout(()=>SFX.tick(), MEM_MS - 400);
+      setTimeout(()=>SFX.tick(), MEM_MS - 200);
+    } else {
+      const interval = MEM_MS / 5;
+      setTimeout(()=>SFX.countdownTick(0), 0);
+      setTimeout(()=>SFX.countdownTick(1), interval);
+      setTimeout(()=>SFX.countdownTick(2), interval * 2);
+      setTimeout(()=>SFX.countdownTick(3), interval * 3);
+      setTimeout(()=>SFX.countdownTick(4), MEM_MS - 400);
+      setTimeout(()=>SFX.countdownTick(5), MEM_MS - 200);
+    }
+
+    clearTimeout(_t);
+    _t=setTimeout(()=>{
+      SFX.stopMem();
+      document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+      _t=setTimeout(showIdentify, BLANK_MS);
+    }, MEM_MS);
+  }
+
+  function showIdentify(){
+    mkDots('id-dots',round);
+    const others=shuffle(SKEYS.filter(s=>s!==curShape)).slice(0,3);
+    const choices=shuffle([curShape,...others]);
+    const grid=document.getElementById('shape-grid');
+    grid.innerHTML='';
+    choices.forEach(shape=>{
+      const btn=document.createElement('button');
+      btn.className='shape-choice';
+      btn.innerHTML=mkSVG(shape,60);
+      btn.dataset.shape=shape;
+      btn.addEventListener('click',()=>pick(shape));
+      grid.appendChild(btn);
+    });
+    show('identify');
+  }
+
+  function pick(chosen){
+    document.querySelectorAll('.shape-choice').forEach(b=>b.style.pointerEvents='none');
+    shapeOK=chosen===curShape;
+    document.querySelectorAll('.shape-choice').forEach(b=>{
+      if(b.dataset.shape===curShape)b.classList.add('correct');
+      else if(b.dataset.shape===chosen&&!shapeOK)b.classList.add('wrong');
+    });
+    shapeOK ? SFX.correct() : SFX.wrong();
+    clearTimeout(_t); _t=setTimeout(showResize, 650);
+  }
+
+  function updResize(){
+    const s=pSize;
+    resizeContainer.style.width=s.toFixed(3)+'px';
+    resizeContainer.style.height=s.toFixed(3)+'px';
+    resizeShape.innerHTML=mkSVG(curShape,s.toFixed(3),'#fff', gameMode==='extreme' ? playerRotation : 0);
+    resizeShape.classList.toggle('rotatable', gameMode==='extreme');
+    resizeContainer.classList.toggle('extreme-mode', gameMode==='extreme');
+    const angleEl=document.getElementById('rs-angle-value');
+    if(angleEl) angleEl.textContent = `${Math.round(angleWrap(playerRotation))}°`;
+  }
+
+  function showResize(){
+    mkDots('rs-dots',round);
+    updResize();
+
+    const vis=document.getElementById('rs-pitch-vis');
+    const label=document.getElementById('rs-freq-label');
+    const hint=document.getElementById('rotate-hint');
+    if(vis) vis.classList.remove('active');
+    if(label){ label.textContent=''; label.classList.remove('active'); }
+    if(hint){
+      hint.textContent = gameMode==='extreme'
+        ? 'Drag the shape to rotate · drag the handle to resize'
+        : '';
+    }
+
+    const ri=document.getElementById('rs-instr');
+    if(ri){
+      ri.textContent = gameMode==='hard'
+        ? 'Drag ↘ to resize — match what you saw'
+        : gameMode==='extreme'
+        ? 'Match the size and rotation you saw'
+        : 'Drag ↘ — listen for the pitch you heard';
+    }
+
+    if(gameMode==='normal') SFX.startResize(pSize);
+    lastClickSize=pSize;
+    show('resize');
+  }
+
+  function lockIn(){
+    if(gameMode==='normal') SFX.stopResize();
+    SFX.lockIn();
+
+    const target=curTarget, player=pSize;
+    const tFreq=SFX.s2f(target), pFreq=SFX.s2f(player);
+    const pxRatio=Math.min(target,player)/Math.max(target,player);
+    const freqRatio=Math.min(tFreq,pFreq)/Math.max(tFreq,pFreq);
+
+    let sizeRatio, sizeScoreMax=75, rotationPct=null, rotationScore=0, rotationDiff=null;
+    if(gameMode==='normal'){
+      sizeRatio=freqRatio;
+    } else if(gameMode==='hard'){
+      sizeRatio=pxRatio;
+    } else {
+      sizeRatio=pxRatio;
+      sizeScoreMax=50;
+      rotationDiff=angleDiff(curRotation, playerRotation);
+      rotationPct=Math.max(0, (1 - rotationDiff / 180) * 100);
+      rotationScore=Math.round((rotationPct/100) * 2500) / 100;
+    }
+
+    const accPct=Math.round(sizeRatio*10000)/100;
+    const sizeScore=Math.round(sizeRatio*(sizeScoreMax*100))/100;
+    const shapeScore=shapeOK?25:0;
+    const roundScore=Math.round((shapeScore + sizeScore + rotationScore)*100)/100;
+
+    results.push({
+      mode:gameMode, shape:curShape, target, player, shapeOK,
+      sizeScore, shapeScore, rotationScore, roundScore,
+      sizePct:accPct, rotationPct,
+      tFreq, pFreq,
+      pxOff:Math.abs(target-player),
+      hzOff:Math.abs(tFreq-pFreq),
+      targetRotation:curRotation, playerRotation:angleWrap(playerRotation), rotationDiff
+    });
+    setTimeout(showResult, 180);
+  }
+
+  function showResult(){
+    const r=results[results.length-1], n=round+1;
+    document.getElementById('res-label').textContent=`Round ${n} / 5`;
+    const DISP_MAX=(r.mode==='normal')?NORMAL_TMAX:RSMAX;
+    const scale=190/DISP_MAX;
+    document.getElementById('res-target').innerHTML=mkSVG(r.shape,Math.round(r.target*scale),'#b8ff3e', r.mode==='extreme' ? r.targetRotation : 0);
+    document.getElementById('res-player').innerHTML=mkSVG(r.shape,Math.round(r.player*scale),'#ffffff', r.mode==='extreme' ? r.playerRotation : 0);
+
+    const good=r.sizePct>=85?'good':r.sizePct<55?'bad':'';
+
+    let detailRows = '';
+    if(r.mode==='hard' || r.mode==='extreme'){
+      detailRows += `<div class="score-row">
+          <span class="sr-label">Target size</span>
+          <span class="sr-val" style="color:var(--accent)">${r.target.toFixed(2)} px</span>
+        </div>
+        <div class="score-row">
+          <span class="sr-label">Your size</span>
+          <span class="sr-val ${good}">${r.player.toFixed(2)} px
+            <span style="font-size:11px;font-weight:400;color:var(--muted)">(±${r.pxOff.toFixed(2)} px off)</span>
+          </span>
+        </div>`;
+      if(r.mode==='extreme'){
+        const rgood = r.rotationPct>=85?'good':r.rotationPct<55?'bad':'';
+        detailRows += `<div class="score-row">
+            <span class="sr-label">Target rotation</span>
+            <span class="sr-val" style="color:var(--accent)">${Math.round(r.targetRotation)}°</span>
+          </div>
+          <div class="score-row">
+            <span class="sr-label">Your rotation</span>
+            <span class="sr-val ${rgood}">${Math.round(r.playerRotation)}°
+              <span style="font-size:11px;font-weight:400;color:var(--muted)">(±${r.rotationDiff.toFixed(1)}° off)</span>
+            </span>
+          </div>`;
+      }
+    } else {
+      detailRows += `<div class="score-row">
+          <span class="sr-label">Target frequency</span>
+          <span class="sr-val" style="color:var(--accent)">${r.tFreq.toFixed(2)} Hz</span>
+        </div>
+        <div class="score-row">
+          <span class="sr-label">Your frequency</span>
+          <span class="sr-val ${good}">${r.pFreq.toFixed(2)} Hz
+            <span style="font-size:11px;font-weight:400;color:var(--muted)">(±${r.hzOff.toFixed(2)} Hz off)</span>
+          </span>
+        </div>`;
+    }
+
+    let scoreRows = `<div class="score-row">
+        <span class="sr-label">Shape identification</span>
+        <span class="sr-val ${r.shapeOK?'good':'bad'}">${r.shapeOK?'✓ +25.00':'✗ +0.00'}</span>
+      </div>
+      <div class="score-row">
+        <span class="sr-label">${r.mode==='normal' ? 'Frequency accuracy' : 'Size accuracy'}</span>
+        <span class="sr-val ${good}">${r.sizePct.toFixed(2)}% → +${r.sizeScore.toFixed(2)}</span>
+      </div>`;
+
+    if(r.mode==='extreme'){
+      const rgood = r.rotationPct>=85?'good':r.rotationPct<55?'bad':'';
+      scoreRows += `<div class="score-row">
+        <span class="sr-label">Rotation accuracy</span>
+        <span class="sr-val ${rgood}">${r.rotationPct.toFixed(2)}% → +${r.rotationScore.toFixed(2)}</span>
+      </div>`;
+    }
+
+    scoreRows += `<div class="score-row total">
+        <span class="sr-label">Round score</span>
+        <span class="sr-val">${r.roundScore.toFixed(2)}<span style="font-size:13px;color:var(--muted);font-weight:400"> / 100</span></span>
+      </div>`;
+
+    document.getElementById('res-rows').innerHTML = detailRows + scoreRows;
+
+    document.getElementById('next-btn').textContent=n>=5?'See Final Score ✦':'Next Round →';
+    SFX.result(r.mode==='extreme' && r.rotationPct!==null ? (r.sizePct + r.rotationPct)/2 : r.sizePct);
+    show('result');
+  }
+
+  function next(){
+    round++;
+    if(round>=5)showFinal(); else doRound();
+  }
+
+  function showFinal(){
+    const total=results.reduce((s,r)=>s+r.roundScore,0);
+    let g,gc;
+    if(total>=460){g='S';gc='gs'}
+    else if(total>=380){g='A';gc='ga'}
+    else if(total>=300){g='B';gc='gb'}
+    else if(total>=200){g='C';gc='gc'}
+    else{g='D';gc='gd'}
+    const badge=document.getElementById('fin-grade');
+    badge.textContent=g+' RANK'; badge.className=`grade-badge ${gc}`;
+    const el=document.getElementById('fin-score'); let v=0;
+    const step=Math.max(0.01,total/40);
+    const t=setInterval(()=>{v=Math.min(v+step,total);el.textContent=v.toFixed(2);if(v>=total)clearInterval(t)},35);
+    document.getElementById('fin-list').innerHTML=results.map((r,i)=>`
+      <div class="round-row">
+        <div class="rr-left">
+          ${mkSVG(r.shape,20,r.shapeOK?'#4ade80':'#ff5a5a', r.mode==='extreme' ? r.playerRotation : 0)}
+          <span>Round ${i+1} · ${SHAPES[r.shape].name} · ${r.mode==='normal'?'freq':r.mode==='hard'?'size':'size + rot'} · ${r.roundScore.toFixed(1)}</span>
+        </div>
+        <span class="rr-pts" style="color:${r.roundScore>=80?'var(--accent)':r.roundScore>=60?'var(--text)':'var(--muted)'}">${r.roundScore.toFixed(2)}</span>
+      </div>`).join('');
+    SFX.fanfare(g);
+    show('final');
+  }
+
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Shift'){
+      shiftHeld=true;
+      handle.classList.add('fine-tune');
+      const b=document.getElementById('fine-badge'); if(b)b.classList.add('visible');
+    }
+  });
+  document.addEventListener('keyup', e=>{
+    if(e.key==='Shift'){
+      shiftHeld=false;
+      handle.classList.remove('fine-tune');
+      const b=document.getElementById('fine-badge'); if(b)b.classList.remove('visible');
+    }
+  });
+
+  function startResizeDrag(clientX,clientY){
+    drag.active=true;
+    drag.lastX=clientX; drag.lastY=clientY;
+    handle.classList.add('dragging');
+    document.body.style.cursor='se-resize';
+    const vis=document.getElementById('rs-pitch-vis');
+    if(vis)vis.classList.add('active');
+    if(gameMode==='normal') SFX.updateResize(pSize, true);
+  }
+  function moveResizeDrag(clientX,clientY){
+    if(!drag.active)return;
+    const mult = shiftHeld ? 0.008 : 0.6;
+    const delta=(clientX-drag.lastX + clientY-drag.lastY)*mult;
+    const prevSize=pSize;
+    drag.lastX=clientX; drag.lastY=clientY;
+    pSize=clamp(pSize+delta, RSMIN, RSMAX);
+    updResize();
+    if(gameMode==='hard' || gameMode==='extreme'){
+      const now=Date.now();
+      if(Math.abs(pSize-lastClickSize)>=4 && now-lastClickTime>=30){
+        SFX.mechanicalClick(pSize>prevSize);
+        lastClickSize=pSize; lastClickTime=now;
+      }
+    } else {
+      SFX.updateResize(pSize, true);
+    }
+  }
+  function endResizeDrag(){
+    if(!drag.active)return;
+    drag.active=false;
+    handle.classList.remove('dragging');
+    document.body.style.cursor='';
+    if(gameMode==='normal') SFX.updateResize(pSize, false);
+  }
+
+  function startRotateDrag(clientX,clientY){
+    if(gameMode!=='extreme') return;
+    rotate.active=true;
+    rotate.lastAngle=pointerAngle(clientX,clientY);
+    resizeShape.classList.add('rotating');
+  }
+  function moveRotateDrag(clientX,clientY){
+    if(!rotate.active)return;
+    const nextAngle=pointerAngle(clientX,clientY);
+    let delta=nextAngle-rotate.lastAngle;
+    if(delta>180) delta-=360;
+    if(delta<-180) delta+=360;
+    playerRotation=angleWrap(playerRotation+delta);
+    rotate.lastAngle=nextAngle;
+    updResize();
+  }
+  function endRotateDrag(){
+    if(!rotate.active)return;
+    rotate.active=false;
+    resizeShape.classList.remove('rotating');
+  }
+
+  handle.addEventListener('pointerdown', e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    handle.setPointerCapture?.(e.pointerId);
+    startResizeDrag(e.clientX, e.clientY);
+  });
+  resizeShape.addEventListener('pointerdown', e=>{
+    if(gameMode!=='extreme') return;
+    e.preventDefault();
+    if(e.target.closest('#resize-handle')) return;
+    resizeShape.setPointerCapture?.(e.pointerId);
+    startRotateDrag(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointermove', e=>{
+    moveResizeDrag(e.clientX, e.clientY);
+    moveRotateDrag(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerup', ()=>{
+    endResizeDrag();
+    endRotateDrag();
+  });
+  document.addEventListener('pointercancel', ()=>{
+    endResizeDrag();
+    endRotateDrag();
+  });
+
+  selectMode('normal');
+  return{start, next, lockIn, selectMode};
+})();
+</script>
+</body>
+</html>
